@@ -72,13 +72,31 @@
               <th>Part Number</th>
               <th>Job Number</th>
               <th>Racks</th>
+              <th>Racks Complete</th>
               <th>Est. Hours</th>
               <th></th>
             </tr>
           </thead>
           <tbody></tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <th></th>
+              <th id="total-racks">-</th>
+              <th id="total-complete">-</th>
+              <th id="total-hours">-</th>
+              <th></th>
+            </tr>
+          </tfoot>
         </table>
       </div>
+
+      <p class="form-status">Efficiency (racks complete &divide; racks planned): <strong id="shift-efficiency">-</strong></p>
+
+      <label>
+        Downtime
+        <input type="text" id="schedule-downtime" placeholder="e.g. none reported">
+      </label>
 
       <div class="form-actions">
         <button type="button" id="add-row-btn" class="btn btn-secondary">+ Add Row</button>

@@ -139,6 +139,7 @@ function currentRows() {
       part_number: tr.querySelector(".col-part").value.trim(),
       job_number: tr.querySelector(".col-job").value.trim(),
       racks: tr.querySelector(".col-racks").value ? Number(tr.querySelector(".col-racks").value) : null,
+      racks_complete: tr.querySelector(".col-complete").value ? Number(tr.querySelector(".col-complete").value) : null,
       estimated_hours: tr.querySelector(".col-hours").value ? Number(tr.querySelector(".col-hours").value) : null,
     });
   }
@@ -152,14 +153,38 @@ function addRow(row) {
   tr.innerHTML = `
     <td><input type="text" class="col-part" value="${r.part_number ?? ""}"></td>
     <td><input type="text" class="col-job" value="${r.job_number ?? ""}"></td>
-    <td><input type="number" min="0" class="col-racks" value="${r.racks ?? ""}"></td>
+    <td><input type="number" min="0" step="any" class="col-racks" value="${r.racks ?? ""}"></td>
+    <td><input type="number" min="0" step="any" class="col-complete" value="${r.racks_complete ?? ""}"></td>
     <td><input type="number" min="0" step="0.01" placeholder="e.g. 2.25" class="col-hours" value="${r.estimated_hours ?? ""}"></td>
     <td><button type="button" class="btn btn-link remove-row">Remove</button></td>
   `;
-  tr.querySelector(".remove-row").addEventListener("click", () => tr.remove());
+  tr.querySelector(".remove-row").addEventListener("click", () => {
+    tr.remove();
+    updateTotals();
+  });
   tbody.appendChild(tr);
+  updateTotals();
 }
 
+// Shift totals and efficiency, recalculated as the scheduler types. A row
+// with nothing entered under Racks Complete counts as 0 done, but until at
+// least one row has an entry the shift just hasn't been filled in yet, so
+// no efficiency is shown.
+function updateTotals() {
+  const rows = currentRows();
+  const sum = (key) => Math.round(rows.reduce((total, r) => total + (r[key] || 0), 0) * 100) / 100;
+  const planned = sum("racks");
+  const complete = sum("racks_complete");
+  const entered = rows.some((r) => r.racks_complete !== null);
+
+  document.getElementById("total-racks").textContent = rows.length ? planned : "-";
+  document.getElementById("total-complete").textContent = entered ? complete : "-";
+  document.getElementById("total-hours").textContent = rows.length ? sum("estimated_hours") : "-";
+  document.getElementById("shift-efficiency").textContent =
+    entered && planned > 0 ? `${Math.round((complete / planned) * 100)}%` : "-";
+}
+
+document.querySelector("#schedule-table tbody").addEventListener("input", updateTotals);
 document.getElementById("add-row-btn").addEventListener("click", () => addRow());
 
 async function loadCurrentShiftDefaults() {
@@ -182,11 +207,14 @@ async function loadScheduleRows() {
 
   const tbody = document.querySelector("#schedule-table tbody");
   tbody.innerHTML = "";
+  document.getElementById("schedule-downtime").value = "";
   document.getElementById("save-status").textContent = "";
+  updateTotals();
 
   const res = await fetch(`${API_BASE}/api/schedule?date=${date}&shift=${encodeURIComponent(shift)}`);
   const data = await res.json();
   for (const row of data.rows || []) addRow(row);
+  document.getElementById("schedule-downtime").value = data.downtime || "";
 }
 
 document.getElementById("schedule-date").addEventListener("change", loadScheduleRows);
@@ -205,6 +233,7 @@ document.getElementById("save-btn").addEventListener("click", async () => {
     date: document.getElementById("schedule-date").value,
     shift: document.getElementById("schedule-shift").value,
     rows: currentRows(),
+    downtime: document.getElementById("schedule-downtime").value.trim(),
   };
 
   try {

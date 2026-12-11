@@ -596,6 +596,10 @@ td input {
 td input:hover { border-color: var(--color-border); }
 td input:focus { background: var(--color-surface); border-color: var(--color-accent); }
 
+/* Shift totals under the schedule editor - they're headings in the markup,
+   but need to read as numbers, not as another small column label. */
+#schedule-table tfoot th { font-size: 0.95rem; color: var(--color-text); }
+
 .form-actions {
   display: flex;
   align-items: center;

@@ -40,18 +40,23 @@
     // Both pages load once and keep polling in the background; we just
     // cross-fade which one is on top. Reloading src on every tick would
     // restart their own refresh timers and flash a blank page for no reason.
-    const PAN_INTERVAL_MS = 60000;
+    // How long each page stays on screen, in seconds.
+    const DASHBOARD_SECONDS = 60;
+    const BOARD_SECONDS = 90;
+
     const frames = [
-      document.getElementById('frame-dashboard'),
-      document.getElementById('frame-board'),
+      { el: document.getElementById('frame-dashboard'), seconds: DASHBOARD_SECONDS },
+      { el: document.getElementById('frame-board'), seconds: BOARD_SECONDS },
     ];
     let current = 0;
 
-    setInterval(() => {
-      frames[current].classList.remove('visible');
+    function showNext() {
+      frames[current].el.classList.remove('visible');
       current = (current + 1) % frames.length;
-      frames[current].classList.add('visible');
-    }, PAN_INTERVAL_MS);
+      frames[current].el.classList.add('visible');
+      setTimeout(showNext, frames[current].seconds * 1000);
+    }
+    setTimeout(showNext, frames[current].seconds * 1000);
   </script>
 </body>
 </html>

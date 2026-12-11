@@ -1387,18 +1387,26 @@ def schedule_post():
             "part_number": row.get("part_number") or "",
             "job_number": row.get("job_number") or "",
             "racks": row.get("racks"),
+            # Filled in by the scheduler after the shift has run.
+            "racks_complete": row.get("racks_complete"),
             "estimated_hours": row.get("estimated_hours"),
         }
         for row in rows
     ]
 
+    fields = {
+        "rows": clean_rows,
+        "updated_by": session["email"],
+        "updated_ts": datetime.utcnow().isoformat(),
+    }
+    # Only touched when sent, so a page cached from before this field
+    # existed can't blank out a downtime note.
+    if "downtime" in body:
+        fields["downtime"] = str(body["downtime"] or "")
+
     get_db().schedule.update_one(
         {"date": date, "shift": shift},
-        {"$set": {
-            "rows": clean_rows,
-            "updated_by": session["email"],
-            "updated_ts": datetime.utcnow().isoformat(),
-        }},
+        {"$set": fields},
         upsert=True,
     )
     return jsonify(ok=True)
