@@ -1495,6 +1495,53 @@ def _board_shift(db, date_str: str, shift_name: str, now: datetime) -> dict:
     return doc
 
 
+def _recent_efficiency(db, date_str: str, shift_name: str, count: int = 3) -> list:
+    """Racks planned vs. completed (as entered by the scheduler) for the
+    last `count` scheduled shifts before this one, newest first. Shifts with
+    nothing scheduled (weekends, days off) are skipped, looking back up to a
+    week. efficiency_pct is None for a shift not filled in yet - same rule
+    and rounding as updateTotals in schedule.js."""
+    slots = []
+    d, s = date_str, shift_name
+    for _ in range(21):
+        d, s = _adjacent_shift(d, s, -1)
+        slots.append((d, s))
+    docs = {
+        (doc["date"], doc["shift"]): doc
+        for doc in db.schedule.find(
+            {"date": {"$gte": slots[-1][0], "$lte": date_str}}, projection={"_id": False}
+        )
+    }
+
+    result = []
+    for slot in slots:
+        rows = (docs.get(slot) or {}).get("rows") or []
+        planned = round(sum(r.get("racks") or 0 for r in rows), 2)
+        if not planned:
+            continue
+        entered = any(r.get("racks_complete") is not None for r in rows)
+        complete = round(sum(r.get("racks_complete") or 0 for r in rows), 2) if entered else None
+        result.append({
+            "date": slot[0],
+            "shift": slot[1],
+            "racks_planned": planned,
+            "racks_complete": complete,
+            "efficiency_pct": int(complete / planned * 100 + 0.5) if entered else None,
+            "items": [
+                {
+                    "part_number": r.get("part_number") or "",
+                    "racks": r.get("racks"),
+                    "racks_complete": r.get("racks_complete"),
+                }
+                for r in rows
+                if r.get("racks") or r.get("racks_complete")
+            ],
+        })
+        if len(result) == count:
+            break
+    return result
+
+
 @app.get("/api/schedule/board")
 def schedule_board():
     db = get_db()
@@ -1512,6 +1559,7 @@ def schedule_board():
         current=_board_shift(db, date_str, shift, now),
         next=_board_shift(db, next_date, next_shift, now),
         current_part_prefix=current_part_prefix,
+        recent_efficiency=_recent_efficiency(db, date_str, shift),
     )
 
 

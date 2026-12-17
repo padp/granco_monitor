@@ -60,6 +60,58 @@ function renderShiftTable(tableId, doc, currentPartPrefix) {
   }
 }
 
+// Racks completed vs. planned for the last few shifts. Hidden until the
+// scheduler has filled in at least one of them.
+function renderEfficiency(shifts) {
+  const card = document.getElementById("efficiency-card");
+  const tiles = document.getElementById("efficiency-tiles");
+  card.classList.toggle("hidden", !shifts.some((s) => s.efficiency_pct !== null));
+  tiles.innerHTML = "";
+
+  // The API sends newest first; read left-to-right as oldest to newest.
+  for (const s of [...shifts].reverse()) {
+    const entered = s.efficiency_pct !== null;
+    const [year, month, day] = s.date.split("-").map(Number);
+    const dayName = new Date(year, month - 1, day).toLocaleDateString([], { weekday: "short" });
+
+    const tile = document.createElement("div");
+    tile.className = "efficiency-tile";
+    for (const [className, text] of [
+      ["efficiency-shift", `${dayName} ${month}/${day} · ${s.shift}`],
+      [entered ? "efficiency-value" : "efficiency-value efficiency-missing", entered ? `${s.efficiency_pct}%` : "not entered"],
+      ["efficiency-racks", entered ? `${s.racks_complete} of ${s.racks_planned} racks` : `${s.racks_planned} racks planned`],
+    ]) {
+      const line = document.createElement("div");
+      line.className = className;
+      line.textContent = text;
+      tile.appendChild(line);
+    }
+
+    // Part-by-part breakdown. In a shift that has been filled in, a blank
+    // counts as 0, matching the percentage above.
+    const table = document.createElement("table");
+    table.className = "efficiency-items";
+    const addLine = (cellTag, values) => {
+      const tr = table.insertRow();
+      for (const value of values) {
+        const cell = document.createElement(cellTag);
+        cell.textContent = value;
+        tr.appendChild(cell);
+      }
+    };
+    addLine("th", ["Part", "Sched.", "Actual"]);
+    for (const item of s.items || []) {
+      addLine("td", [
+        item.part_number || "-",
+        item.racks ?? "-",
+        entered ? item.racks_complete ?? 0 : "-",
+      ]);
+    }
+    tile.appendChild(table);
+    tiles.appendChild(tile);
+  }
+}
+
 async function refreshBoard() {
   const res = await fetch(`${API_BASE}/api/schedule/board`);
   const data = await res.json();
@@ -80,6 +132,7 @@ async function refreshBoard() {
   renderShiftTable("previous-shift-table", data.previous, null);
   renderShiftTable("current-shift-table", data.current, data.current_part_prefix);
   renderShiftTable("next-shift-table", data.next, null);
+  renderEfficiency(data.recent_efficiency || []);
 }
 
 async function refreshAll() {
